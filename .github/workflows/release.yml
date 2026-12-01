@@ -1,0 +1,97 @@
+name: Release
+# Run by hand for test installers, or push a v* tag for a version. Both end in a draft release.
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+env:
+  RELEASE: ${{ github.ref_type == 'tag' && github.ref_name || format('test-{0}', github.run_number) }}
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$RELEASE" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
+            gh release create "$RELEASE" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" \
+              --title "AI Usage $RELEASE" --notes "Install guide: docs/INSTALL.md"
+  build:
+    permissions:
+      contents: write
+    needs: draft
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            targets: aarch64-apple-darwin x86_64-apple-darwin
+            args: --target universal-apple-darwin --bundles dmg
+            path: target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          - os: windows-latest
+            targets: x86_64-pc-windows-msvc
+            args: --bundles nsis
+            path: target/release/bundle/nsis/*-setup.exe
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      AI_USAGE_DATA_DIR: ${{ github.workspace }}/smoke-data
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Tag matches the app version
+        if: github.ref_type == 'tag'
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./src-tauri/tauri.conf.json').version")"
+      - run: rustup toolchain install 1.94.1 --profile minimal && rustup default 1.94.1 && rustup target add ${{ matrix.targets }}
+      - run: pnpm install --frozen-lockfile
+      # Without this repository variable, the app is built without groups.
+      - run: |
+          if [ -z "$AI_USAGE_SERVER" ]; then unset AI_USAGE_SERVER; fi
+          pnpm tauri build ${{ matrix.args }}
+        env:
+          AI_USAGE_SERVER: ${{ vars.AI_USAGE_SERVER }}
+      - name: Install and smoke test (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          set -euo pipefail
+          hdiutil attach -nobrowse -readonly -mountpoint /tmp/dmg ${{ matrix.path }}
+          ls -la /tmp/dmg
+          ditto "/tmp/dmg/AI Usage.app" "/Applications/AI Usage.app"
+          hdiutil detach /tmp/dmg
+          codesign --verify --deep --strict "/Applications/AI Usage.app"
+          exe="/Applications/AI Usage.app/Contents/MacOS/ai-usage"
+          lipo -archs "$exe"
+          .github/scripts/smoke.sh "$exe"
+      - name: Install and smoke test (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          set -euo pipefail
+          MSYS_NO_PATHCONV=1 ./${{ matrix.path }} /S
+          exe="$(cygpath "$LOCALAPPDATA")/AI Usage/ai-usage.exe"
+          for _ in $(seq 30); do [ -f "$exe" ] && break; sleep 1; done
+          .github/scripts/smoke.sh "$exe"
+      - name: Checksum
+        run: |
+          cd "$(dirname ${{ matrix.path }})"
+          for f in *.dmg *-setup.exe; do
+            if [ -f "$f" ]; then
+              if command -v sha256sum >/dev/null; then sha256sum "$f"; else shasum -a 256 "$f"; fi | tee "$f.sha256"
+            fi
+          done
+      # Release files do not count against the Actions artifact quota.
+      - name: Upload to the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$RELEASE" ${{ matrix.path }} ${{ matrix.path }}.sha256 --clobber --repo "$GITHUB_REPOSITORY"

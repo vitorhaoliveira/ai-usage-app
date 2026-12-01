@@ -1,0 +1,448 @@
+/* The glass itself is the native window effect; everything here sits on top of it. */
+:root {
+  color-scheme: dark;
+  --text: #fff;
+  --muted: #d2d3dc;
+  --fill: rgb(255 255 255 / 0.09);
+  --line: rgb(255 255 255 / 0.14);
+  --edge: inset 0 0 0 0.5px rgb(255 255 255 / 0.12), inset 0 1px 0.5px rgb(255 255 255 / 0.14);
+  --low: #ffb340;
+  --empty: #ff9a92;
+  --action: #0066d6;
+  --ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --spring: cubic-bezier(0.3, 1.35, 0.5, 1);
+  font:
+    15px / 1.3 -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI Variable Text",
+    "Segoe UI",
+    system-ui,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  color: var(--text);
+  /* Painting here would cover the glass and square off its corners. */
+  background: transparent;
+}
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+body {
+  overflow-x: hidden;
+  user-select: none;
+  cursor: default;
+}
+::-webkit-scrollbar {
+  display: none;
+}
+main {
+  padding: 14px;
+}
+h1 {
+  font-size: 20px;
+  line-height: 25px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+strong {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+small {
+  display: block;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+  color: var(--muted);
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+button {
+  border: 0;
+  padding: 0;
+  background: none;
+  transition:
+    transform 320ms var(--spring),
+    opacity 160ms;
+}
+button:active:not(:disabled) {
+  transform: scale(0.96);
+}
+button:disabled {
+  opacity: 0.45;
+}
+:focus-visible {
+  outline: 2px solid #8fc1ff;
+  outline-offset: 2px;
+}
+
+.screen {
+  display: grid;
+  gap: 14px;
+  padding-top: 14px;
+  animation: screen 380ms var(--ease);
+}
+.screen.push {
+  animation: push 480ms cubic-bezier(0.22, 1.15, 0.36, 1);
+}
+.heading {
+  padding: 2px 8px;
+  display: grid;
+  gap: 3px;
+}
+.heading p {
+  font-size: 14px;
+  line-height: 19px;
+  color: var(--muted);
+}
+.note {
+  padding: 0 8px;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--muted);
+}
+.note[role="alert"] {
+  color: var(--empty);
+}
+.center {
+  text-align: center;
+}
+code {
+  font: inherit;
+  user-select: all;
+}
+
+.bar {
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.bar-title {
+  padding-left: 8px;
+  font-weight: 600;
+}
+.bar-center {
+  font-size: 16px;
+  font-weight: 600;
+}
+.round,
+.round-space {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+}
+.round {
+  border-radius: 22px;
+  background: var(--fill);
+  box-shadow: var(--edge);
+  display: grid;
+  place-items: center;
+}
+.icon {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tabs {
+  position: relative;
+  width: 204px;
+  height: 44px;
+  border-radius: 22px;
+  background: var(--fill);
+  box-shadow: var(--edge);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.tabs button {
+  position: relative;
+  border-radius: 22px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.tabs-thumb {
+  position: absolute;
+  inset: 4px auto 4px 4px;
+  width: 98px;
+  border-radius: 18px;
+  background: rgb(255 255 255 / 0.2);
+  box-shadow:
+    inset 0 0.5px 0.5px rgb(255 255 255 / 0.4),
+    0 2px 8px rgb(0 0 0 / 0.25);
+  transition: transform 460ms var(--spring);
+}
+.tabs[data-active="friends"] .tabs-thumb {
+  transform: translateX(98px);
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.tile {
+  min-height: 146px;
+  padding: 14px;
+  border-radius: 20px;
+  background: var(--fill);
+  box-shadow: var(--edge);
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  font-weight: 600;
+}
+.tile:only-child {
+  grid-column: 1 / -1;
+  min-height: 92px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 16px;
+}
+.tile-ring {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  display: grid;
+  place-items: center;
+  font-size: 17px;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.tile-ring .ring {
+  position: absolute;
+  inset: 0;
+}
+.hero {
+  position: relative;
+  height: 148px;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+}
+.hero .ring {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+}
+.hero strong {
+  font-size: 28px;
+  line-height: 32px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+.ring {
+  flex-shrink: 0;
+}
+.ring-track {
+  stroke: rgb(255 255 255 / 0.14);
+}
+.ring-unknown {
+  stroke: rgb(255 255 255 / 0.4);
+  stroke-dasharray: 4 6;
+}
+.ring-fill {
+  stroke: var(--text);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 700ms var(--ease);
+  animation: ring 900ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.ring-fill[data-tone="low"] {
+  stroke: var(--low);
+}
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--text);
+  flex-shrink: 0;
+}
+.dot[data-tone="low"] {
+  background: var(--low);
+}
+.dot[data-tone="empty"] {
+  background: var(--empty);
+}
+
+.group {
+  padding: 0 14px;
+  list-style: none;
+  border-radius: 20px;
+  background: var(--fill);
+  box-shadow: var(--edge);
+}
+.row {
+  min-height: 56px;
+  padding: 8px 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.row + .row {
+  border-top: 0.5px solid var(--line);
+}
+.row-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.row input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  border: 0;
+  background: none;
+  text-align: right;
+  user-select: text;
+  border-radius: 8px;
+}
+::placeholder {
+  color: #b4b6c4;
+  opacity: 1;
+}
+.totals {
+  padding: 0 8px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.pill {
+  height: 48px;
+  border-radius: 24px;
+  font-weight: 600;
+  background: rgb(255 255 255 / 0.16);
+  box-shadow:
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.2),
+    inset 0 1px 1px rgb(255 255 255 / 0.28);
+}
+.chip {
+  flex-shrink: 0;
+  width: 98px;
+  height: 44px;
+  border-radius: 22px;
+  font-size: 13px;
+  font-weight: 600;
+  background: rgb(255 255 255 / 0.12);
+}
+.primary {
+  background: var(--action);
+}
+.plain {
+  min-height: 44px;
+  font-weight: 500;
+}
+.danger {
+  color: var(--empty);
+  font-weight: 500;
+}
+.row .plain {
+  font-size: 13px;
+}
+.switch {
+  position: relative;
+  width: 54px;
+  height: 44px;
+  flex-shrink: 0;
+}
+.switch:active:not(:disabled) {
+  transform: none;
+}
+.switch-track {
+  position: absolute;
+  inset: 8px 0;
+  border-radius: 14px;
+  background: rgb(255 255 255 / 0.2);
+  transition: background 260ms;
+}
+.switch-knob {
+  position: absolute;
+  left: 2px;
+  top: 10px;
+  width: 32px;
+  height: 24px;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.3);
+  transition: transform 380ms cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+.switch[aria-checked="true"] .switch-track {
+  background: #2fb854;
+}
+.switch[aria-checked="true"] .switch-knob {
+  transform: translateX(18px);
+}
+
+@keyframes screen {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+    filter: blur(6px);
+  }
+}
+@keyframes push {
+  from {
+    opacity: 0;
+    transform: scale(0.84);
+    filter: blur(10px);
+  }
+}
+@keyframes ring {
+  from {
+    stroke-dashoffset: var(--ring-length);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+/* Acrylic is lighter than glass and needs help to keep text readable. */
+:root[data-os="windows"] {
+  background: rgb(20 21 28 / 0.6);
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root,
+  :root[data-os="windows"] {
+    background: transparent;
+  }
+  main {
+    border-radius: 28px;
+    background: #1c1d24;
+  }
+}
+
+.steps {
+  counter-reset: step;
+}
+.steps .row::before {
+  counter-increment: step;
+  content: counter(step);
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  font-weight: 600;
+  background: rgb(255 255 255 / 0.16);
+}
+.steps .row[data-done="true"]::before {
+  content: "\2713";
+  background: #1f7d3a;
+}
+small code {
+  color: var(--text);
+}

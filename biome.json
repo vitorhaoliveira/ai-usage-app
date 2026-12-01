@@ -1,0 +1,19 @@
+{
+  "files": {
+    "includes": ["**", "!dist", "!target", "!src-tauri", "!src/api/generated"]
+  },
+  "formatter": {
+    "indentStyle": "space",
+    "lineWidth": 100
+  },
+  "linter": {
+    "rules": {
+      "style": {
+        "noDescendingSpecificity": "off"
+      },
+      "complexity": {
+        "noImportantStyles": "off"
+      }
+    }
+  }
+}

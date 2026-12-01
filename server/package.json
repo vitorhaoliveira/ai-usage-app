@@ -1,0 +1,29 @@
+{
+  "name": "ai-usage-server",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node --import tsx src/local.ts",
+    "check": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@upstash/redis": "^1.41.1",
+    "hono": "^4.13.23",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@hono/node-server": "^2.1.11",
+    "@types/ioredis-mock": "^8.2.8",
+    "@types/node": "^22.20.7",
+    "ioredis": "^6.1.0",
+    "ioredis-mock": "^9.0.0",
+    "tsx": "^4.23.15",
+    "typescript": "~6.0.3",
+    "vitest": "5.1.2"
+  },
+  "engines": {
+    "node": "22.x"
+  }
+}
