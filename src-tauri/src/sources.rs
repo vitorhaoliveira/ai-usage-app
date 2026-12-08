@@ -20,7 +20,7 @@ const MAX_RESPONSE: u64 = 1 << 20;
 /// Delegates authentication to the GitHub CLI, so the app never handles a token.
 pub struct CopilotSource;
 
-/// Apps opened from Finder do not inherit the shell's PATH.
+/// Apps opened from Finder or a desktop launcher do not inherit the shell's PATH.
 fn find_tool(name: &str) -> Option<PathBuf> {
     let file = format!("{name}{}", std::env::consts::EXE_SUFFIX);
     let mut dirs: Vec<PathBuf> = std::env::var_os("PATH")
@@ -30,6 +30,8 @@ fn find_tool(name: &str) -> Option<PathBuf> {
         [
             "/opt/homebrew/bin",
             "/usr/local/bin",
+            "/home/linuxbrew/.linuxbrew/bin",
+            "/snap/bin",
             r"C:\Program Files\GitHub CLI",
         ]
         .map(Into::into),
