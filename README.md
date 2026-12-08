@@ -13,13 +13,16 @@ Installing: [docs/INSTALL.md](docs/INSTALL.md).
 | `pnpm check`                     | lint, tests and panel build                       |
 | `pnpm fix`                       | formats the code                                  |
 | `pnpm tauri build --bundles app` | builds `target/release/bundle/macos/AI Usage.app` |
+| `pnpm tauri build --bundles deb` | builds `target/release/bundle/deb/*.deb` on Linux |
+
+Building on Linux needs `libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev` and `librsvg2-dev`.
 
 ## Architecture
 
 ```
 crates/core   domain and providers, no Tauri and no network
 src-tauri     tray, window, commands and the `ai-usage statusline` mode
-src           React panel over native Liquid Glass (macOS 26) or the system blur; types generated from Rust in src/api/generated
+src           React panel over native Liquid Glass (macOS 26), the system blur or, on Linux, its own background; types generated from Rust in src/api/generated
 ```
 
 A new service implements `Provider` in `crates/core` and joins the list in `src-tauri/src/app.rs`.
@@ -68,6 +71,8 @@ as its function region, and the repository variable `AI_USAGE_SERVER` holds the 
 - Codex sessions forked from another may count the copied history twice.
 - The forecast assumes the average pace since the window opened.
 - Enable limits once the app is in its final folder: its path is stored in `settings.json`.
+- Linux trays report no clicks on the icon, so the panel opens from the icon's menu, beside the pointer.
+  Wayland lets no app place its own window, so there the system picks the spot.
 
 ## Releasing
 

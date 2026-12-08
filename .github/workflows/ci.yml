@@ -36,7 +36,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["macos-latest", "windows-latest"]' || '["windows-latest"]') }}
+        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["macos-latest", "windows-latest", "ubuntu-latest"]' || '["windows-latest", "ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     defaults:
@@ -51,6 +51,9 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
+      - name: Libraries the window and the tray need (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
       - run: rustup toolchain install 1.94.1 --profile minimal -c clippy -c rustfmt && rustup default 1.94.1
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: pnpm install --frozen-lockfile

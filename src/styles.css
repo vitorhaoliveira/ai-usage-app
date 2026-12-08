@@ -412,6 +412,12 @@ code {
 :root[data-os="windows"] {
   background: rgb(20 21 28 / 0.6);
 }
+/* Linux has no window effect at all, so the panel paints itself. */
+:root[data-os="linux"] main {
+  border-radius: 28px;
+  background: #1c1d24;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
 @media (prefers-reduced-transparency: reduce) {
   :root,
   :root[data-os="windows"] {

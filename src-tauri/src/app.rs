@@ -26,7 +26,7 @@ use std::{
     time::{Duration, Instant},
 };
 use tauri::{
-    AppHandle, Emitter, Manager, State, WebviewWindow, WindowEvent,
+    AppHandle, Emitter, Manager, PhysicalPosition, State, WebviewWindow, WindowEvent,
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
@@ -36,6 +36,10 @@ use tauri_plugin_positioner::{Position, WindowExt};
 
 const REFRESH: Duration = Duration::from_secs(15);
 const TRAY_ID: &str = "main";
+/// Linux panels report no clicks on the icon, only on its menu.
+const MENU_ONLY: bool = cfg!(target_os = "linux");
+/// Passed by the login entry, so starting with the computer opens nothing.
+const BACKGROUND: &str = "--background";
 
 struct AppState {
     latest: Mutex<Option<Snapshot>>,
@@ -229,8 +233,30 @@ fn set_limits_enabled(enabled: bool, state: State<'_, AppState>) -> Result<(), S
 
 #[tauri::command]
 fn resize_panel(height: f64, window: WebviewWindow) -> Result<(), String> {
-    let size = tauri::LogicalSize::new(340.0, height.clamp(120.0, 720.0));
+    let height = height.clamp(120.0, 720.0);
+    if MENU_ONLY {
+        // GTK ignores a new size for a fixed window, even one set from code, and making it fixed
+        // again afterwards brings the old size back.
+        window.set_resizable(true).map_err(|e| e.to_string())?;
+        keep_bottom_edge(&window, height);
+    }
+    let size = tauri::LogicalSize::new(340.0, height);
     window.set_size(size).map_err(|e| e.to_string())
+}
+
+/// A panel that opened above a bottom bar grows upwards, away from it.
+fn keep_bottom_edge(window: &WebviewWindow, height: f64) -> Option<()> {
+    let (at, was) = (window.outer_position().ok()?, window.outer_size().ok()?);
+    let area = *window.current_monitor().ok()??.work_area();
+    let was = was.height.cast_signed();
+    let now = (height * window.scale_factor().ok()?).round() as i32;
+    let middle = area.position.y + area.size.height.cast_signed() / 2;
+    if at.y + was / 2 > middle {
+        window
+            .set_position(PhysicalPosition::new(at.x, at.y + was - now))
+            .ok()?;
+    }
+    Some(())
 }
 
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {
@@ -254,7 +280,7 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
         .plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)))
         .plugin(tauri_plugin_autostart::init(
             MacosLauncher::LaunchAgent,
-            None,
+            MENU_ONLY.then(|| vec![BACKGROUND]),
         ))
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_positioner::init())
@@ -301,6 +327,10 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             build_tray(app.handle())?;
+            // Some desktops show no tray icons at all, so there the panel opens with the app.
+            if MENU_ONLY && !std::env::args().any(|a| a == BACKGROUND) {
+                show(app.handle());
+            }
             let handle = app.handle().clone();
             std::thread::spawn(move || {
                 refresh_loop(&handle, providers, alerter, &wait);
@@ -367,7 +397,8 @@ fn build_providers(
 }
 
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
-    let open = MenuItem::with_id(app, "open", "Open", true, None::<&str>)?;
+    let label = if MENU_ONLY { "Show or hide" } else { "Open" };
+    let open = MenuItem::with_id(app, "open", label, true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit AI Usage", true, None::<&str>)?;
     let builder = TrayIconBuilder::with_id(TRAY_ID);
     #[cfg(target_os = "macos")]
@@ -379,6 +410,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         .menu(&Menu::with_items(app, &[&open, &quit])?)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, e| match e.id.as_ref() {
+            "open" if MENU_ONLY => toggle_from_menu(app),
             "open" => show(app),
             "quit" => app.exit(0),
             _ => {}
@@ -415,16 +447,43 @@ fn show(app: &AppHandle) {
         if w.move_window_constrained(Position::TrayCenter).is_err() {
             let _ = w.move_window(Position::TopRight);
         }
-        let _ = w.show();
-        let _ = w.set_focus();
-        // People come back right after signing in, so check without waiting for the next try.
-        app.state::<AppState>()
-            .claude_retry
-            .store(true, Ordering::Relaxed);
-        // Lets the panel replay its opening animation.
-        let _ = app.emit("shown", ());
-        let _ = app.state::<AppState>().wake.send(());
+        reveal(app, &w);
     }
+}
+
+/// The pointer is still on the tray right after its menu is used, so the panel opens beside it.
+fn toggle_from_menu(app: &AppHandle) {
+    let Some(w) = app.get_webview_window("main") else {
+        return;
+    };
+    if w.is_visible().unwrap_or(false) {
+        let _ = w.hide();
+        return;
+    }
+    let spot = app.cursor_position().ok().and_then(|pointer| {
+        let monitor = app.monitor_from_point(pointer.x, pointer.y).ok()??;
+        Some(tray::beside(
+            pointer.cast(),
+            monitor.work_area(),
+            w.outer_size().ok()?,
+        ))
+    });
+    match spot {
+        Some(spot) if w.set_position(spot).is_ok() => reveal(app, &w),
+        _ => show(app),
+    }
+}
+
+fn reveal(app: &AppHandle, w: &WebviewWindow) {
+    let _ = w.show();
+    let _ = w.set_focus();
+    // People come back right after signing in, so check without waiting for the next try.
+    app.state::<AppState>()
+        .claude_retry
+        .store(true, Ordering::Relaxed);
+    // Lets the panel replay its opening animation.
+    let _ = app.emit("shown", ());
+    let _ = app.state::<AppState>().wake.send(());
 }
 
 fn toggle(app: &AppHandle) {

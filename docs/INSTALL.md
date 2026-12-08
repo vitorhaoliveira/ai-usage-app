@@ -1,7 +1,8 @@
 # Installing AI Usage
 
-Requires macOS 14.5 or Windows 10, or newer. The installers are not signed by Apple or Microsoft, so
-the system warns you the first time. Only continue if you got the file directly from the developer.
+Requires macOS 14.5, Windows 10, or a 64-bit Intel or AMD Linux as recent as Ubuntu 22.04, Debian 12
+or a current Fedora. The installers are not signed, so macOS and Windows warn you the first time. Only
+continue if you got the file directly from the developer.
 
 ## macOS
 
@@ -14,6 +15,18 @@ the system warns you the first time. Only continue if you got the file directly 
 
 1. Run the `-setup.exe`. If SmartScreen appears, choose **More info > Run anyway**.
 2. Open **AI Usage** from the Start menu and click the ring near the clock. It may be under the `^`.
+
+## Linux
+
+1. On Ubuntu, Debian or Mint: `sudo apt install ./<file>.deb`. On Fedora: `sudo dnf install ./<file>.rpm`.
+2. Open **AI Usage** from the applications menu. The panel opens, and a ring appears in the tray.
+3. Click the ring and choose **Show or hide**. Linux trays only offer the menu, not a direct click.
+
+- GNOME shows no tray icons without the
+  [AppIndicator extension](https://extensions.gnome.org/extension/615/appindicator-support/). Without
+  it, open AI Usage from the applications menu each time: that brings the panel back.
+- On Wayland the system decides where the panel appears, and it may stay open when you click
+  elsewhere. **Show or hide** closes it.
 
 ## First use
 
@@ -31,10 +44,13 @@ Compare the output with the `.sha256` file sent along with the installer.
 
 - macOS: `shasum -a 256 <file>.dmg`
 - Windows: `certutil -hashfile <file>-setup.exe SHA256`
+- Linux: `sha256sum <file>.deb` or `sha256sum <file>.rpm`
 
 ## Uninstalling
 
 In Settings, turn off **Open at login** and **Claude** first, so nothing is left behind in your system
 or in `~/.claude/settings.json`. Quit from the
-ring's right-click menu, then delete the app on macOS or use **Installed apps** on Windows.
-Remaining data is in `~/Library/Application Support/dev.aiusage.app` or `%LOCALAPPDATA%\dev.aiusage.app`.
+ring's menu, then delete the app on macOS, use **Installed apps** on Windows, or run
+`sudo apt remove ai-usage` or `sudo dnf remove ai-usage` on Linux.
+Remaining data is in `~/Library/Application Support/dev.aiusage.app`, `%LOCALAPPDATA%\dev.aiusage.app`
+or `~/.local/share/dev.aiusage.app`.
