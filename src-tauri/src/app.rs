@@ -246,7 +246,7 @@ fn resize_panel(height: f64, window: WebviewWindow) -> Result<(), String> {
 
 /// A panel that opened above a bottom bar grows upwards, away from it.
 fn keep_bottom_edge(window: &WebviewWindow, height: f64) -> Option<()> {
-    let (at, was) = (window.outer_position().ok()?, window.outer_size().ok()?);
+    let (at, was) = (window.outer_position().ok()?, window.inner_size().ok()?);
     let area = *window.current_monitor().ok()??.work_area();
     let was = was.height.cast_signed();
     let now = (height * window.scale_factor().ok()?).round() as i32;
@@ -443,35 +443,63 @@ fn tray_icon(percent: Option<f64>) -> tauri::image::Image<'static> {
 
 fn show(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
-        // The tray position is unknown until the icon is first clicked.
-        if w.move_window_constrained(Position::TrayCenter).is_err() {
-            let _ = w.move_window(Position::TopRight);
+        if !(MENU_ONLY && place(app, &w, false)) {
+            // The tray position is unknown until the icon is first clicked.
+            if w.move_window_constrained(Position::TrayCenter).is_err() {
+                let _ = w.move_window(Position::TopRight);
+            }
         }
         reveal(app, &w);
     }
 }
 
-/// The pointer is still on the tray right after its menu is used, so the panel opens beside it.
 fn toggle_from_menu(app: &AppHandle) {
     let Some(w) = app.get_webview_window("main") else {
         return;
     };
     if w.is_visible().unwrap_or(false) {
         let _ = w.hide();
-        return;
+    } else if place(app, &w, true) {
+        reveal(app, &w);
+    } else {
+        show(app);
     }
-    let spot = app.cursor_position().ok().and_then(|pointer| {
-        let monitor = app.monitor_from_point(pointer.x, pointer.y).ok()??;
+}
+
+/// Puts the panel by the tray without knowing where the icon is. Right after the tray menu is
+/// used the pointer is still on it. Otherwise, and on Wayland, where the pointer is only known
+/// over the app's own windows, the tray is taken to be in the corner where desktops put it.
+fn place(app: &AppHandle, w: &WebviewWindow, pointer_on_tray: bool) -> bool {
+    let wayland = std::env::var_os("WAYLAND_DISPLAY").is_some();
+    let pointer = (pointer_on_tray && !wayland)
+        .then(|| app.cursor_position().ok())
+        .flatten();
+    let spot = || {
+        let (monitor, tray) = if let Some(at) = pointer {
+            (app.monitor_from_point(at.x, at.y).ok()??, at.cast())
+        } else {
+            let monitor = app.primary_monitor().ok()??;
+            let area = *monitor.work_area();
+            let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
+            let bottom = if desktop.to_uppercase().contains("KDE") {
+                area.size.height.cast_signed()
+            } else {
+                0
+            };
+            let corner = PhysicalPosition::new(
+                area.position.x + area.size.width.cast_signed(),
+                area.position.y + bottom,
+            );
+            (monitor, corner)
+        };
+        // The outer size is empty until the window is first shown.
         Some(tray::beside(
-            pointer.cast(),
+            tray,
             monitor.work_area(),
-            w.outer_size().ok()?,
+            w.inner_size().ok()?,
         ))
-    });
-    match spot {
-        Some(spot) if w.set_position(spot).is_ok() => reveal(app, &w),
-        _ => show(app),
-    }
+    };
+    spot().is_some_and(|spot| w.set_position(spot).is_ok())
 }
 
 fn reveal(app: &AppHandle, w: &WebviewWindow) {
