@@ -25,8 +25,8 @@ continue if you got the file directly from the developer.
 - GNOME shows no tray icons without the
   [AppIndicator extension](https://extensions.gnome.org/extension/615/appindicator-support/). Without
   it, open AI Usage from the applications menu each time: that brings the panel back.
-- On Wayland the system decides where the panel appears, and it may stay open when you click
-  elsewhere. **Show or hide** closes it.
+- On Wayland the panel opens in the corner where the desktop keeps its tray: bottom right on KDE,
+  top right elsewhere. Wayland lets no app place its own window, so the app runs through XWayland.
 
 ## First use
 

@@ -72,7 +72,8 @@ as its function region, and the repository variable `AI_USAGE_SERVER` holds the 
 - The forecast assumes the average pace since the window opened.
 - Enable limits once the app is in its final folder: its path is stored in `settings.json`.
 - Linux trays report no clicks on the icon, so the panel opens from the icon's menu, beside the pointer.
-  Wayland lets no app place its own window, so there the system picks the spot.
+  Wayland lets no app place its own window or read the pointer, so there the app runs through
+  XWayland (`GDK_BACKEND=x11`) and the panel opens in the corner where the desktop keeps its tray.
 
 ## Releasing
 
