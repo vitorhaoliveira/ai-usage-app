@@ -1,4 +1,4 @@
-//! API prices in USD per million tokens, checked on 2026-11-30:
+//! API prices in USD per million tokens, checked on 2026-12-29:
 //! <https://platform.claude.com/docs/en/about-claude/pricing>
 
 use super::transcripts::Usage;
@@ -28,10 +28,10 @@ fn lookup(model: &str, prompt_tokens: u64) -> Option<Price> {
         "claude-fable-5-2" | "claude-mythos-5-2" => price(8.0, 40.0, 0.20),
         "claude-fable-5-1" | "claude-mythos-5-1" => price(10.0, 50.0, 0.25),
         "claude-fable-5" | "claude-mythos-5" => price(10.0, 50.0, 1.0),
-        "claude-opus-5-5" => price(4.0, 20.0, 0.20),
+        "claude-opus-5-6" | "claude-opus-5-5" => price(4.0, 20.0, 0.20),
         "claude-opus-5" | "claude-opus-4-8" | "claude-opus-4-7" | "claude-opus-4-6"
         | "claude-opus-4-5" => price(5.0, 25.0, 0.50),
-        "claude-sonnet-5-5" => price(2.0, 10.0, 0.10),
+        "claude-sonnet-5-6" | "claude-sonnet-5-5" => price(2.0, 10.0, 0.10),
         "claude-sonnet-5" => price(2.0, 10.0, 0.20),
         "claude-sonnet-4-6" | "claude-sonnet-4-5" => price(3.0, 15.0, 0.30),
         "claude-haiku-5-5" if prompt_tokens > 100_000 => price(0.50, 2.50, 0.05),
@@ -113,6 +113,8 @@ mod tests {
         let u = usage(serde_json::json!({"input_tokens": 1_000_000}));
         near(estimate_usd("claude-haiku-4-5-20251001", &u), 1.0);
         near(estimate_usd("claude-opus-5-5[1m]", &u), 4.0);
+        near(estimate_usd("claude-opus-5-6", &u), 4.0);
+        near(estimate_usd("claude-sonnet-5-6", &u), 2.0);
         assert_eq!(estimate_usd("claude-future-9", &u), None);
     }
 }

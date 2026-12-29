@@ -6,8 +6,10 @@ from local JSONL files. We use neither the OAuth token nor internal endpoints.
 **Consequences.**
 
 - No network and no credentials, but percentages only update through terminal use.
-- Idle sessions repeat stale values, so the highest value within a window wins. If the percentage
-  drops without the reset changing (a plan change, for example), the old value stays until the reset.
+- The status line also runs without a new answer, repeating stale values. A session's
+  `cost.total_api_duration_ms` only grows when Claude answers, so a reading counts, even a lower one,
+  when it grew since that session's last run, and is ignored when it did not. For a session seen for
+  the first time, or without that field, the highest value within a window wins.
 - The JSONL format is not a public contract: unknown lines are ignored.
 - `settings.json` only changes on user action, after a backup, and never replaces another status line.
 
