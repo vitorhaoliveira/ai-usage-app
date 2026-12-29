@@ -1,7 +1,7 @@
 import type { GroupView } from "../api/generated/GroupView";
 import type { LimitWindow } from "../api/generated/LimitWindow";
 import type { ProviderSnapshot } from "../api/generated/ProviderSnapshot";
-import { formatDuration, formatMoment } from "./format";
+import { formatDuration, formatMoment, formatRough } from "./format";
 import { SERVICES } from "./services";
 
 /** Whole percentage left. Only a limit that really ran out shows zero. */
@@ -49,6 +49,12 @@ export function staleFor(p: ProviderSnapshot, now: number): number | null {
   return age >= STALE_SECS ? age : null;
 }
 
+/** Usage only grows within a window, so an old reading is the most that can be left. */
+export function leftText(used: number, stale: boolean): string {
+  const left = leftPercent(used);
+  return stale && left > 0 ? `≤${left}%` : `${left}%`;
+}
+
 /** Services in use, the emptiest first and those without data last. */
 export function visible(providers: ProviderSnapshot[]): ProviderSnapshot[] {
   const used = (p: ProviderSnapshot) => tightest(p)?.usedPercent ?? -1;
@@ -72,7 +78,9 @@ export interface Summary {
 export function summarize(providers: ProviderSnapshot[], now: number): Summary {
   const known = providers.flatMap((p) => {
     const limit = tightest(p);
-    return limit ? [{ name: p.name, limit, left: leftPercent(limit.usedPercent) }] : [];
+    return limit
+      ? [{ name: p.name, limit, left: leftPercent(limit.usedPercent), age: staleFor(p, now) }]
+      : [];
   });
   if (known.length === 0) {
     const signIn = providers.find((p) => connectionOf(p) === "signIn");
@@ -89,7 +97,9 @@ export function summarize(providers: ProviderSnapshot[], now: number): Summary {
       : { headline: "Nothing connected", detail: "Connect a service to see what is left" };
   }
   const roomy = (except: string[]) =>
-    known.filter((k) => k.left >= PLENTY && !except.includes(k.name)).map((k) => k.name);
+    known
+      .filter((k) => k.left >= PLENTY && k.age === null && !except.includes(k.name))
+      .map((k) => k.name);
   const empty = known.filter((k) => k.left === 0);
   if (empty.length > 0) {
     const names = empty.map((k) => k.name);
@@ -119,6 +129,13 @@ export function summarize(providers: ProviderSnapshot[], now: number): Summary {
   if (low) {
     const left = formatDuration(low.limit.resetsAt - now);
     return { headline: `${low.name} is running low`, detail: others || `Resets in ${left}` };
+  }
+  const old = known.filter((k) => k.age !== null).sort((a, b) => Number(b.age) - Number(a.age));
+  if (old[0]) {
+    return {
+      headline: `${list.format(old.map((k) => k.name))} may have less left`,
+      detail: `Last reading ${formatRough(Number(old[0].age))} ago`,
+    };
   }
   return { headline: "Plenty left", detail: "At this pace, everything lasts until the reset" };
 }

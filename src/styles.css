@@ -217,6 +217,10 @@ code {
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
+/* Room for the "≤" of an old reading inside the ring. */
+.tile-ring[data-stale="true"] {
+  font-size: 13px;
+}
 .tile-ring .ring {
   position: absolute;
   inset: 0;
@@ -238,6 +242,9 @@ code {
   line-height: 32px;
   font-weight: 700;
   letter-spacing: -0.03em;
+}
+.hero[data-stale="true"] strong {
+  font-size: 22px;
 }
 .ring {
   flex-shrink: 0;

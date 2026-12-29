@@ -12,12 +12,17 @@ pub struct Snapshot {
 }
 
 impl Snapshot {
-    /// The limit closest to running out across all providers.
-    pub fn tightest(&self) -> Option<&LimitWindow> {
+    /// The limit closest to running out across all providers, and whether its reading is old.
+    pub fn tightest(&self) -> Option<(&LimitWindow, bool)> {
         self.providers
             .iter()
-            .flat_map(|p| &p.limits)
-            .max_by(|a, b| a.used_percent.total_cmp(&b.used_percent))
+            .flat_map(|p| {
+                let stale = p
+                    .limits_observed_at
+                    .is_some_and(|at| self.generated_at - at >= STALE_SECS);
+                p.limits.iter().map(move |l| (l, stale))
+            })
+            .max_by(|(a, _), (b, _)| a.used_percent.total_cmp(&b.used_percent))
     }
 }
 
@@ -68,6 +73,17 @@ pub struct LimitWindow {
     /// When the limit runs out at the average pace, if that is before the reset.
     #[ts(type = "number | null")]
     pub exhausts_at: Option<i64>,
+}
+
+/// From here on a reading may differ from the service's own page. Same as in `usage.ts`.
+const STALE_SECS: i64 = 600;
+
+/// What is left as text. Usage only grows within a window, so an old reading is an upper bound.
+pub fn left_text(used: f64, stale: bool) -> String {
+    match left_percent(used) {
+        left if stale && left > 0 => format!("≤{left}%"),
+        left => format!("{left}%"),
+    }
 }
 
 /// Whole percentage left. Only a limit that really ran out shows zero.
@@ -137,5 +153,33 @@ mod tests {
     fn only_an_exhausted_limit_shows_zero_left() {
         let left = [0.0, 38.4, 99.9, 100.0, 130.0].map(left_percent);
         assert_eq!(left, [100, 62, 1, 0, 0]);
+    }
+
+    #[test]
+    fn an_old_reading_is_an_upper_bound() {
+        assert_eq!(left_text(20.0, true), "≤80%");
+        assert_eq!(left_text(20.0, false), "80%");
+        assert_eq!(left_text(100.0, true), "0%");
+    }
+
+    #[test]
+    fn tightest_tells_whether_its_reading_is_old() {
+        let provider = |used, observed_at| ProviderSnapshot {
+            id: "x".into(),
+            name: "X".into(),
+            limits: vec![LimitWindow::new("w", "Week", used, 9000, 9000)],
+            limits_source: LimitsSource::Enabled,
+            limits_observed_at: Some(observed_at),
+            usage: None,
+            needs_sign_in: false,
+            notes: vec![],
+            issues: vec![],
+        };
+        let snapshot = |old, fresh| Snapshot {
+            generated_at: 1000,
+            providers: vec![provider(old, 400), provider(fresh, 401)],
+        };
+        assert!(snapshot(50.0, 10.0).tightest().unwrap().1);
+        assert!(!snapshot(10.0, 50.0).tightest().unwrap().1);
     }
 }
