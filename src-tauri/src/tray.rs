@@ -1,4 +1,4 @@
-use ai_usage_core::domain::{LimitWindow, duration, left_percent};
+use ai_usage_core::domain::{LimitWindow, duration, left_percent, left_text};
 use tauri::{PhysicalPosition, PhysicalRect, PhysicalSize, image::Image};
 
 const SIZE: u32 = 44;
@@ -50,10 +50,10 @@ pub fn left(limit: &LimitWindow) -> f64 {
 }
 
 /// What is left or, when nothing is, how long until the reset.
-pub fn title(limit: Option<&LimitWindow>, now: i64) -> Option<String> {
-    limit.map(|l| match left_percent(l.used_percent) {
+pub fn title(limit: Option<(&LimitWindow, bool)>, now: i64) -> Option<String> {
+    limit.map(|(l, stale)| match left_percent(l.used_percent) {
         0 => duration(l.resets_at - now),
-        left => format!("{left}%"),
+        _ => left_text(l.used_percent, stale),
     })
 }
 
@@ -103,7 +103,17 @@ mod tests {
     fn title_shows_what_is_left_or_the_wait() {
         let limit = |used| LimitWindow::new("x", "x", used, 2880, 9000);
         assert_eq!(title(None, 0), None);
-        assert_eq!(title(Some(&limit(61.6)), 0).as_deref(), Some("38%"));
-        assert_eq!(title(Some(&limit(100.0)), 0).as_deref(), Some("48 min"));
+        assert_eq!(
+            title(Some((&limit(61.6), false)), 0).as_deref(),
+            Some("38%")
+        );
+        assert_eq!(
+            title(Some((&limit(61.6), true)), 0).as_deref(),
+            Some("≤38%")
+        );
+        assert_eq!(
+            title(Some((&limit(100.0), false)), 0).as_deref(),
+            Some("48 min")
+        );
     }
 }

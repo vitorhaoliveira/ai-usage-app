@@ -7,7 +7,7 @@ import { Ring } from "../components/Ring";
 import { useAction } from "../hooks/useAction";
 import { formatDuration, formatMoment, formatTokens, formatUsd } from "../lib/format";
 import { SERVICES } from "../lib/services";
-import { leftPercent, staleFor, tightest, toneOf } from "../lib/usage";
+import { leftPercent, leftText, staleFor, tightest, toneOf } from "../lib/usage";
 
 const CONFLICT =
   "Your settings.json already has a status line or could not be read. Nothing was changed.";
@@ -15,6 +15,7 @@ const CONFLICT =
 export function Detail({ provider: p, now }: { provider: ProviderSnapshot; now: number }) {
   const { busy, error, run } = useAction();
   const main = tightest(p);
+  const stale = staleFor(p, now) !== null;
   const arcs = p.limits
     .slice(0, 3)
     .map((l) => ({ left: leftPercent(l.usedPercent), tone: toneOf(l) }));
@@ -24,16 +25,16 @@ export function Detail({ provider: p, now }: { provider: ProviderSnapshot; now: 
   return (
     <div className="screen push">
       {main && (
-        <div className="hero">
+        <div className="hero" data-stale={stale}>
           <Ring
             size={148}
             stroke={11}
             arcs={arcs}
             label={p.limits
-              .map((l) => `${l.label}: ${leftPercent(l.usedPercent)}% left`)
+              .map((l) => `${l.label}: ${leftText(l.usedPercent, stale)} left`)
               .join(", ")}
           />
-          <strong>{leftPercent(main.usedPercent)}%</strong>
+          <strong>{leftText(main.usedPercent, stale)}</strong>
           <small>left</small>
         </div>
       )}
@@ -46,7 +47,7 @@ export function Detail({ provider: p, now }: { provider: ProviderSnapshot; now: 
                 {l.label}
                 <small>{outlook(l, now)}</small>
               </span>
-              <strong>{leftPercent(l.usedPercent)}%</strong>
+              <strong>{leftText(l.usedPercent, stale)}</strong>
             </div>
           ))}
         </div>
@@ -95,7 +96,7 @@ export function Detail({ provider: p, now }: { provider: ProviderSnapshot; now: 
         <p className="note">
           Updated {formatDuration(now - p.limitsObservedAt)} ago
           {p.id === "claude" &&
-            staleFor(p, now) !== null &&
+            stale &&
             ". Use of Claude since then, outside the terminal, is not counted yet. Send a message with Claude Code in the terminal to update."}
         </p>
       )}

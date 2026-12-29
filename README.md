@@ -64,6 +64,8 @@ as its function region, and the repository variable `AI_USAGE_SERVER` holds the 
 ## Known limitations
 
 - Claude percentages only update when Claude Code runs in the terminal, and need a Pro, Max or Ultra plan.
+  Usage elsewhere (app, website, cloud, editors) is unknown until then, so after ten minutes the
+  value is shown as an upper bound, like "≤62%".
 - Token totals cover only this computer. Claude API value is an estimate at list prices; new models
   require updating `pricing.rs`.
 - Copilot and Cursor use undocumented endpoints that may change or stop working.

@@ -5,6 +5,7 @@ import {
   canConnect,
   connectionOf,
   leftPercent,
+  leftText,
   summarize,
   summarizeGroup,
   toneOf,
@@ -86,6 +87,23 @@ describe("summary", () => {
     expect(summarize([provider("Claude", 85)], NOW).headline).toBe("Claude is running low");
     expect(summarize([provider("Claude", 20)], NOW).headline).toBe("Plenty left");
     expect(summarize([provider("Claude", null)], NOW).headline).toBe("Waiting for Claude");
+  });
+
+  it("does not promise what an old reading cannot know", () => {
+    const old = (p: ProviderSnapshot) => ({ ...p, limitsObservedAt: NOW - 3 * 3600 });
+    expect(summarize([old(provider("Claude", 20)), provider("Codex", 10)], NOW)).toEqual({
+      headline: "Claude may have less left",
+      detail: "Last reading 3 h ago",
+    });
+    expect(summarize([old(provider("Claude", 20)), provider("Codex", 85)], NOW).detail).toBe(
+      "Resets in 48 min",
+    );
+    expect(summarize([old(provider("Claude", 100))], NOW).headline).toBe("Claude is empty");
+    expect([leftText(20, true), leftText(20, false), leftText(100, true)]).toEqual([
+      "≤80%",
+      "80%",
+      "0%",
+    ]);
   });
 
   it("tells what to do next when there is no data", () => {

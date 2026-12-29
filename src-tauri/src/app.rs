@@ -10,6 +10,7 @@ use ai_usage_core::{
     claude::{ClaudeProvider, limits::LimitsStore, settings},
     codex::{CodexProvider, SIGN_IN},
     collect,
+    domain::left_text,
     error::Error,
     group::{GroupService, GroupView},
     prefs::Prefs,
@@ -576,7 +577,7 @@ fn refresh_loop(
         send_alerts(app, &mut alerter, &snapshot);
         sync_group(app, &snapshot);
         let tightest = snapshot.tightest();
-        let left = tightest.map(tray::left);
+        let left = tightest.map(|(l, _)| tray::left(l));
         if let Some(t) = app.tray_by_id(TRAY_ID) {
             let icon = Some(tray_icon(left));
             #[cfg(target_os = "macos")]
@@ -584,7 +585,9 @@ fn refresh_loop(
             #[cfg(not(target_os = "macos"))]
             let _ = t.set_icon(icon);
             let _ = t.set_title(tray::title(tightest, snapshot.generated_at));
-            let label = left.map_or("AI Usage".into(), |p| format!("AI Usage: {p:.0}% left"));
+            let label = tightest.map_or("AI Usage".into(), |(l, stale)| {
+                format!("AI Usage: {} left", left_text(l.used_percent, stale))
+            });
             let _ = t.set_tooltip(Some(label));
         }
         *lock(&app.state::<AppState>().latest) = Some(snapshot.clone());

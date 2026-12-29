@@ -6,6 +6,7 @@ import { formatRough } from "../lib/format";
 import {
   canConnect,
   leftPercent,
+  leftText,
   shortLabel,
   staleFor,
   summarize,
@@ -56,9 +57,11 @@ function Tile({
   const age = staleFor(p, now);
   return (
     <button type="button" className="tile" onClick={() => onOpen(p.id)}>
-      <span className="tile-ring">
+      <span className="tile-ring" data-stale={age !== null}>
         <Ring size={64} stroke={6} arcs={[{ left, tone: limit ? toneOf(limit) : "normal" }]} />
-        <span>{left !== null ? `${left}%` : p.issues.length > 0 ? "!" : ""}</span>
+        <span>
+          {limit ? leftText(limit.usedPercent, age !== null) : p.issues.length > 0 ? "!" : ""}
+        </span>
       </span>
       <span className="row-text">
         {p.name}
@@ -69,7 +72,7 @@ function Tile({
               <small key={l.id}>
                 {l === limit
                   ? `${shortLabel(l)} resets in ${formatRough(l.resetsAt - now)}`
-                  : `${shortLabel(l)}: ${leftPercent(l.usedPercent)}% left`}
+                  : `${shortLabel(l)}: ${leftText(l.usedPercent, age !== null)} left`}
               </small>
             ))
         ) : (

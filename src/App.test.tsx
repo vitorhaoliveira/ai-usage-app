@@ -98,7 +98,13 @@ it("shows what is left and ignores stale data", async () => {
   await screen.findByText("38%");
   const at = (generatedAt: number, usedPercent: number): Snapshot => ({
     generatedAt,
-    providers: [{ ...claude, limits: claude.limits.map((l) => ({ ...l, usedPercent })) }],
+    providers: [
+      {
+        ...claude,
+        limitsObservedAt: generatedAt,
+        limits: claude.limits.map((l) => ({ ...l, usedPercent })),
+      },
+    ],
   });
   act(() => push(at(2000, 90)));
   act(() => push(at(1500, 5)));
@@ -318,9 +324,9 @@ it("names each limit on the tile and tells when the reading is old", async () =>
   const limits = [limit("a", "5-hour session", 1, 18_000), limit("b", "Week", 15, 604_800)];
   show({ ...claude, limits, limitsObservedAt: 100 });
   render(<App />);
-  await screen.findByText("85%");
+  await screen.findByText("≤85%");
   expect(screen.getByText("Week resets in 2 h")).toBeTruthy();
-  expect(screen.getByText("5 h: 99% left")).toBeTruthy();
+  expect(screen.getByText("5 h: ≤99% left")).toBeTruthy();
   expect(screen.getByText("Updated 15 min ago")).toBeTruthy();
   fireEvent.click(screen.getByText("Claude"));
   expect(screen.getByText(/outside the terminal, is not counted yet/)).toBeTruthy();
